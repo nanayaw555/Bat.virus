@@ -1,0 +1,1712 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="theme-color" content="#080106">
+ <meta name="description" content="Live Telegram bot monitoring inside the Love Hacker cyber network.">
+ <title>Love Hacker // Telegram Live Status</title>
+
+ <style>
+:root {
+ color-scheme: dark;
+ --pink: #ff2d78;
+ --pink-light: #ff8eb7;
+ --red: #ff174f;
+ --purple: #ad38ff;
+ --green: #38ff9b;
+ --cyan: #3ee9ff;
+ --yellow: #ffe66d;
+ --background: #050104;
+ --panel: rgba(19, 3, 14, 0.82);
+ --panel-strong: rgba(24, 3, 17, 0.95);
+ --text: #ffeaf3;
+ --muted: #b97b96;
+ --border: rgba(255, 45, 120, 0.28);
+ }
+
+ * {
+ box-sizing: border-box;
+ }
+
+ html {
+ min-height: 100%;
+ scroll-behavior: smooth;
+ }
+
+ body {
+ min-width: 320px;
+ min-height: 100vh;
+ margin: 0;
+ overflow-x: hidden;
+ background:
+ radial-gradient(circle at 10% 10%, rgba(255, 0, 91, 0.18), transparent 32%),
+ radial-gradient(circle at 90% 25%, rgba(156, 35, 255, 0.16), transparent 35%),
+ radial-gradient(circle at 50% 100%, rgba(255, 0, 91, 0.12), transparent 40%),
+ var(--background);
+ color: var(--text);
+ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+ }
+
+ body::before {
+ position: fixed;
+ inset: 0;
+ z-index: 1;
+ background-image:
+ linear-gradient(rgba(255, 45, 120, 0.035) 1px, transparent 1px),
+ linear-gradient(90deg, rgba(255, 45, 120, 0.035) 1px, transparent 1px);
+ background-size: 45px 45px;
+ content: "";
+ pointer-events: none;
+ }
+
+::selection {
+ background: var(--pink);
+ color: white;
+ }
+
+ canvas,
+.scanlines,
+.vignette,
+.noise {
+ position: fixed;
+ inset: 0;
+ width: 100%;
+ height: 100%;
+ pointer-events: none;
+ }
+
+ #matrixCanvas {
+ z-index: 0;
+ opacity: 0.62;
+ }
+
+ #heartCanvas {
+ z-index: 2;
+ }
+
+.scanlines {
+ z-index: 20;
+ opacity: 0.13;
+ background: repeating-linear-gradient(
+ to bottom,
+ transparent 0,
+ transparent 3px,
+ rgba(0, 0, 0, 0.85) 4px
+ );
+ }
+
+.vignette {
+ z-index: 19;
+ background: radial-gradient(
+ circle at center,
+ transparent 25%,
+ rgba(0, 0, 0, 0.76) 115%
+ );
+ }
+
+.noise {
+ z-index: 18;
+ opacity: 0.025;
+ background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
+ }
+
+.topbar {
+ position: relative;
+ z-index: 30;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 20px;
+ width: min(1380px, calc(100% - 40px));
+ margin: 0 auto;
+ padding: 24px 0;
+ border-bottom: 1px solid rgba(255, 45, 120, 0.15);
+ }
+
+.brand {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ color: white;
+ font-size: 13px;
+ font-weight: 900;
+ letter-spacing: 0.16em;
+ }
+
+.brand-icon {
+ position: relative;
+ display: grid;
+ place-items: center;
+ width: 38px;
+ height: 38px;
+ border: 1px solid var(--pink);
+ background: rgba(255, 45, 120, 0.08);
+ color: var(--pink);
+ box-shadow:
+ 0 0 20px rgba(255, 45, 120, 0.2),
+ inset 0 0 15px rgba(255, 45, 120, 0.08);
+ transform: rotate(45deg);
+ }
+
+.brand-icon span {
+ transform: rotate(-45deg);
+ animation: tiny-heartbeat 1.5s infinite;
+ }
+
+.brand small {
+ display: block;
+ margin-top: 4px;
+ color: var(--muted);
+ font-size: 7px;
+ font-weight: 400;
+ letter-spacing: 0.25em;
+ }
+
+.network-indicator {
+ display: flex;
+ align-items: center;
+ gap: 9px;
+ padding: 9px 12px;
+ border: 1px solid rgba(255, 45, 120, 0.18);
+ background: rgba(10, 1, 7, 0.65);
+ color: var(--muted);
+ font-size: 9px;
+ letter-spacing: 0.14em;
+ }
+
+.network-dot {
+ width: 7px;
+ height: 7px;
+ border-radius: 50%;
+ background: var(--yellow);
+ box-shadow: 0 0 12px var(--yellow);
+ animation: status-pulse 1.4s infinite;
+ }
+
+.network-indicator.online {
+ border-color: rgba(56, 255, 155, 0.25);
+ color: var(--green);
+ }
+
+.network-indicator.online.network-dot {
+ background: var(--green);
+ box-shadow: 0 0 12px var(--green);
+ }
+
+.network-indicator.offline {
+ color: var(--red);
+ }
+
+.network-indicator.offline.network-dot {
+ background: var(--red);
+ box-shadow: 0 0 12px var(--red);
+ }
+
+.dashboard {
+ position: relative;
+ z-index: 10;
+ display: grid;
+ grid-template-columns: minmax(0, 1.25fr) minmax(360px, 0.75fr);
+ align-items: center;
+ gap: clamp(30px, 5vw, 80px);
+ width: min(1280px, calc(100% - 40px));
+ min-height: calc(100vh - 90px);
+ margin: auto;
+ padding: 50px 0 70px;
+ }
+
+.hero {
+ position: relative;
+ min-width: 0;
+ }
+
+.eyebrow {
+ display: flex;
+ align-items: center;
+ gap: 10px;
+ margin: 0 0 20px;
+ color: var(--pink);
+ font-size: 10px;
+ letter-spacing: 0.25em;
+ }
+
+.eyebrow::before {
+ width: 35px;
+ height: 1px;
+ background: var(--pink);
+ box-shadow: 0 0 10px var(--pink);
+ content: "";
+ }
+
+ h1 {
+ position: relative;
+ margin: 0;
+ color: #fff4f9;
+ font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+ font-size: clamp(62px, 9vw, 128px);
+ font-weight: 900;
+ line-height: 0.8;
+ letter-spacing: -0.045em;
+ text-transform: uppercase;
+ }
+
+ h1.love {
+ display: block;
+ color: transparent;
+ -webkit-text-stroke: 1px rgba(255, 234, 243, 0.9);
+ text-shadow: 0 0 30px rgba(255, 255, 255, 0.08);
+ }
+
+ h1.hacker {
+ position: relative;
+ display: block;
+ margin-top: 16px;
+ color: var(--pink);
+ text-shadow:
+ 3px 3px 0 rgba(173, 56, 255, 0.4),
+ 0 0 25px rgba(255, 45, 120, 0.45),
+ 0 0 70px rgba(255, 45, 120, 0.2);
+ animation: title-glitch 5s infinite;
+ }
+
+.hero-description {
+ max-width: 590px;
+ margin: 30px 0;
+ color: var(--muted);
+ font-size: 12px;
+ line-height: 1.9;
+ }
+
+.hero-description strong {
+ color: var(--pink-light);
+ font-weight: 400;
+ }
+
+.command-line {
+ display: flex;
+ align-items: center;
+ gap: 10px;
+ max-width: 580px;
+ margin: 24px 0;
+ padding: 13px 15px;
+ overflow: hidden;
+ border-left: 2px solid var(--pink);
+ background: linear-gradient(
+ 90deg,
+ rgba(255, 45, 120, 0.09),
+ transparent
+ );
+ color: var(--muted);
+ font-size: 10px;
+ white-space: nowrap;
+ }
+
+.command-line.prompt {
+ color: var(--pink);
+ }
+
+.typing-text {
+ overflow: hidden;
+ text-overflow: ellipsis;
+ }
+
+.typing-cursor {
+ flex: 0 0 auto;
+ width: 7px;
+ height: 13px;
+ background: var(--pink);
+ box-shadow: 0 0 10px var(--pink);
+ animation: blink 0.8s steps(1) infinite;
+ }
+
+.criminal-stage {
+ position: relative;
+ display: grid;
+ place-items: center;
+ width: min(100%, 570px);
+ height: 310px;
+ margin-top: 25px;
+ overflow: hidden;
+ border: 1px solid rgba(255, 45, 120, 0.16);
+ background:
+ linear-gradient(rgba(255, 45, 120, 0.04) 1px, transparent 1px),
+ linear-gradient(90deg, rgba(255, 45, 120, 0.04) 1px, transparent 1px),
+ radial-gradient(circle, rgba(255, 45, 120, 0.12), transparent 65%);
+ background-size: 25px 25px, 25px 25px, auto;
+ clip-path: polygon(
+ 0 15px,
+ 15px 0,
+ calc(100% - 40px) 0,
+ calc(100% - 30px) 10px,
+ 100% 10px,
+ 100% calc(100% - 15px),
+ calc(100% - 15px) 100%,
+ 30px 100%,
+ 20px calc(100% - 10px),
+ 0 calc(100% - 10px)
+ );
+ }
+
+.criminal-stage::before {
+ position: absolute;
+ inset: 0;
+ z-index: 8;
+ background: linear-gradient(
+ transparent 0%,
+ rgba(255, 45, 120, 0.08) 48%,
+ rgba(255, 45, 120, 0.35) 50%,
+ transparent 52%
+ );
+ background-size: 100% 180px;
+ content: "";
+ animation: criminal-scan 4s linear infinite;
+ pointer-events: none;
+ }
+
+.criminal-stage::after {
+ position: absolute;
+ right: 12px;
+ bottom: 10px;
+ color: rgba(255, 45, 120, 0.5);
+ font-size: 7px;
+ letter-spacing: 0.15em;
+ content: "SUBJECT: CYBERCRIMINAL // ID: UNKNOWN";
+ }
+
+.target-ring {
+ position: absolute;
+ width: 270px;
+ height: 270px;
+ border: 1px dashed rgba(255, 45, 120, 0.35);
+ border-radius: 50%;
+ animation: rotate-ring 18s linear infinite;
+ }
+
+.target-ring::before,
+.target-ring::after {
+ position: absolute;
+ border-radius: 50%;
+ content: "";
+ }
+
+.target-ring::before {
+ inset: 25px;
+ border: 1px solid rgba(173, 56, 255, 0.16);
+ }
+
+.target-ring::after {
+ top: -4px;
+ left: 50%;
+ width: 8px;
+ height: 8px;
+ background: var(--pink);
+ box-shadow: 0 0 18px var(--pink);
+ }
+
+.cybercriminal {
+ position: relative;
+ z-index: 4;
+ width: 210px;
+ height: 270px;
+ filter: drop-shadow(0 0 25px rgba(255, 45, 120, 0.25));
+ animation: criminal-float 4s ease-in-out infinite;
+ }
+
+.hood {
+ position: absolute;
+ top: 12px;
+ left: 35px;
+ width: 140px;
+ height: 155px;
+ border: 1px solid rgba(255, 45, 120, 0.55);
+ border-radius: 55% 55% 35% 35%;
+ background:
+ linear-gradient(135deg, rgba(255, 45, 120, 0.18), transparent 50%),
+ #0d030b;
+ box-shadow:
+ inset 0 0 30px rgba(255, 45, 120, 0.12),
+ 0 0 20px rgba(255, 45, 120, 0.1);
+ clip-path: polygon(50% 0, 90% 18%, 100% 75%, 80% 100%, 20% 100%, 0 75%, 10% 18%);
+ }
+
+.face {
+ position: absolute;
+ top: 57px;
+ left: 61px;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ gap: 25px;
+ width: 88px;
+ height: 83px;
+ border: 1px solid rgba(255, 45, 120, 0.22);
+ border-radius: 35% 35% 50% 50%;
+ background: #030203;
+ }
+
+.face::after {
+ position: absolute;
+ bottom: 20px;
+ width: 25px;
+ height: 1px;
+ background: rgba(255, 45, 120, 0.45);
+ content: "";
+ }
+
+.eye {
+ width: 18px;
+ height: 3px;
+ background: var(--pink);
+ box-shadow:
+ 0 0 7px var(--pink),
+ 0 0 18px var(--pink);
+ animation: eye-flicker 3s infinite;
+ }
+
+.criminal-body {
+ position: absolute;
+ bottom: 0;
+ left: 0;
+ width: 210px;
+ height: 145px;
+ border: 1px solid rgba(255, 45, 120, 0.35);
+ border-radius: 50% 50% 5px 5px;
+ background:
+ linear-gradient(90deg, transparent 48%, rgba(255, 45, 120, 0.18) 50%, transparent 52%),
+ linear-gradient(145deg, #190510, #050204 65%);
+ clip-path: polygon(20% 0, 80% 0, 100% 35%, 93% 100%, 7% 100%, 0 35%);
+ }
+
+.criminal-body::before {
+ position: absolute;
+ top: 45px;
+ left: 50%;
+ color: var(--pink);
+ font-size: 25px;
+ content: "♥";
+ text-shadow: 0 0 15px var(--pink);
+ transform: translateX(-50%);
+ animation: tiny-heartbeat 1.5s infinite;
+ }
+
+.data-tag {
+ position: absolute;
+ z-index: 9;
+ padding: 7px 9px;
+ border: 1px solid rgba(255, 45, 120, 0.25);
+ background: rgba(10, 1, 7, 0.85);
+ color: var(--pink-light);
+ font-size: 7px;
+ letter-spacing: 0.12em;
+ animation: data-glitch 3s infinite;
+ }
+
+.data-tag-one {
+ top: 30px;
+ left: 20px;
+ }
+
+.data-tag-two {
+ top: 60px;
+ right: 18px;
+ animation-delay: -1s;
+ }
+
+.data-tag-three {
+ bottom: 42px;
+ left: 22px;
+ color: var(--purple);
+ animation-delay: -2s;
+ }
+
+.mini-heart {
+ position: absolute;
+ z-index: 6;
+ color: var(--pink);
+ text-shadow: 0 0 15px var(--pink);
+ animation: mini-heart-float 4s ease-in-out infinite;
+ }
+
+.mini-heart-one {
+ top: 22px;
+ right: 80px;
+ font-size: 20px;
+ }
+
+.mini-heart-two {
+ bottom: 55px;
+ right: 60px;
+ color: var(--purple);
+ font-size: 13px;
+ animation-delay: -2s;
+ }
+
+.status-column {
+ position: relative;
+ min-width: 0;
+ perspective: 1000px;
+ }
+
+.status-column::before {
+ position: absolute;
+ inset: -35px;
+ z-index: -1;
+ background: radial-gradient(
+ circle,
+ rgba(255, 45, 120, 0.14),
+ transparent 70%
+ );
+ content: "";
+ filter: blur(20px);
+ }
+
+.bot-panel {
+ position: relative;
+ overflow: hidden;
+ border: 1px solid var(--border);
+ background:
+ linear-gradient(145deg, rgba(255, 45, 120, 0.055), transparent 40%),
+ var(--panel-strong);
+ box-shadow:
+ 0 25px 70px rgba(0, 0, 0, 0.45),
+ 0 0 40px rgba(255, 45, 120, 0.09),
+ inset 0 0 40px rgba(255, 45, 120, 0.025);
+ backdrop-filter: blur(20px);
+ clip-path: polygon(
+ 0 18px,
+ 18px 0,
+ calc(100% - 45px) 0,
+ calc(100% - 35px) 10px,
+ 100% 10px,
+ 100% calc(100% - 18px),
+ calc(100% - 18px) 100%,
+ 18px 100%,
+ 0 calc(100% - 18px)
+ );
+ animation: panel-float 7s ease-in-out infinite;
+ }
+
+.bot-panel::before {
+ position: absolute;
+ top: 0;
+ left: -100%;
+ z-index: 5;
+ width: 70%;
+ height: 2px;
+ background: linear-gradient(90deg, transparent, var(--pink), transparent);
+ content: "";
+ animation: border-scan 4s linear infinite;
+ }
+
+.panel-header {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ padding: 16px 20px;
+ border-bottom: 1px solid rgba(255, 45, 120, 0.16);
+ background: rgba(255, 45, 120, 0.035);
+ color: var(--muted);
+ font-size: 9px;
+ letter-spacing: 0.12em;
+ }
+
+.window-lights {
+ display: flex;
+ gap: 5px;
+ }
+
+.window-lights span {
+ width: 7px;
+ height: 7px;
+ border-radius: 50%;
+ background: var(--red);
+ box-shadow: 0 0 7px rgba(255, 23, 79, 0.5);
+ }
+
+.window-lights span:nth-child(2) {
+ background: var(--yellow);
+ }
+
+.window-lights span:nth-child(3) {
+ background: var(--green);
+ }
+
+.panel-header-code {
+ margin-left: auto;
+ color: rgba(255, 45, 120, 0.55);
+ font-size: 7px;
+ }
+
+.panel-body {
+ padding: 28px;
+ }
+
+.bot-identity {
+ display: flex;
+ align-items: center;
+ gap: 17px;
+ margin-bottom: 25px;
+ }
+
+.bot-avatar {
+ position: relative;
+ display: grid;
+ flex: 0 0 auto;
+ place-items: center;
+ width: 70px;
+ height: 70px;
+ border: 1px solid rgba(255, 45, 120, 0.45);
+ background:
+ radial-gradient(circle, rgba(255, 45, 120, 0.2), transparent 70%),
+ rgba(255, 45, 120, 0.05);
+ color: var(--pink);
+ font-size: 27px;
+ box-shadow:
+ inset 0 0 20px rgba(255, 45, 120, 0.08),
+ 0 0 20px rgba(255, 45, 120, 0.08);
+ transform: rotate(45deg);
+ }
+
+.bot-avatar span {
+ transform: rotate(-45deg);
+ animation: tiny-heartbeat 1.5s infinite;
+ }
+
+.bot-avatar::after {
+ position: absolute;
+ right: -4px;
+ bottom: -4px;
+ width: 12px;
+ height: 12px;
+ border: 3px solid #13030e;
+ border-radius: 50%;
+ background: var(--yellow);
+ box-shadow: 0 0 10px var(--yellow);
+ content: "";
+ }
+
+.bot-panel.online.bot-avatar::after {
+ background: var(--green);
+ box-shadow: 0 0 10px var(--green);
+ }
+
+.bot-panel.offline.bot-avatar::after {
+ background: var(--red);
+ box-shadow: 0 0 10px var(--red);
+ }
+
+.identity-text {
+ min-width: 0;
+ }
+
+.identity-label {
+ margin-bottom: 7px;
+ color: var(--muted);
+ font-size: 8px;
+ letter-spacing: 0.18em;
+ }
+
+.bot-name {
+ overflow: hidden;
+ color: white;
+ font-size: 17px;
+ font-weight: 900;
+ letter-spacing: 0.03em;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ }
+
+.bot-username {
+ margin-top: 7px;
+ overflow: hidden;
+ color: var(--pink);
+ font-size: 10px;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ }
+
+.main-status {
+ position: relative;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 15px;
+ margin-bottom: 22px;
+ padding: 17px;
+ overflow: hidden;
+ border: 1px solid rgba(255, 230, 109, 0.2);
+ background: rgba(255, 230, 109, 0.035);
+ }
+
+.main-status::after {
+ position: absolute;
+ inset: 0;
+ background: linear-gradient(
+ 100deg,
+ transparent 30%,
+ rgba(255, 255, 255, 0.04),
+ transparent 70%
+ );
+ content: "";
+ transform: translateX(-100%);
+ animation: status-shine 4s infinite;
+ }
+
+.status-left {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ }
+
+.status-light {
+ width: 11px;
+ height: 11px;
+ border-radius: 50%;
+ background: var(--yellow);
+ box-shadow: 0 0 15px var(--yellow);
+ animation: status-pulse 1.4s infinite;
+ }
+
+.status-copy small {
+ display: block;
+ margin-bottom: 5px;
+ color: var(--muted);
+ font-size: 7px;
+ letter-spacing: 0.18em;
+ }
+
+.status-copy strong {
+ color: var(--yellow);
+ font-size: 14px;
+ letter-spacing: 0.12em;
+ }
+
+.status-percentage {
+ color: var(--yellow);
+ font-size: 19px;
+ font-weight: 900;
+ }
+
+.bot-panel.online.main-status {
+ border-color: rgba(56, 255, 155, 0.25);
+ background: rgba(56, 255, 155, 0.04);
+ }
+
+.bot-panel.online.status-light {
+ background: var(--green);
+ box-shadow: 0 0 15px var(--green);
+ }
+
+.bot-panel.online.status-copy strong,
+.bot-panel.online.status-percentage {
+ color: var(--green);
+ }
+
+.bot-panel.offline.main-status {
+ border-color: rgba(255, 23, 79, 0.25);
+ background: rgba(255, 23, 79, 0.04);
+ }
+
+.bot-panel.offline.status-light {
+ background: var(--red);
+ box-shadow: 0 0 15px var(--red);
+ }
+
+.bot-panel.offline.status-copy strong,
+.bot-panel.offline.status-percentage {
+ color: var(--red);
+ }
+
+.information-grid {
+ display: grid;
+ grid-template-columns: 1fr 1fr;
+ gap: 1px;
+ overflow: hidden;
+ border: 1px solid rgba(255, 45, 120, 0.13);
+ background: rgba(255, 45, 120, 0.13);
+ }
+
+.information-item {
+ min-width: 0;
+ padding: 15px;
+ background: rgba(7, 1, 5, 0.85);
+ }
+
+.information-item.wide {
+ grid-column: 1 / -1;
+ }
+
+.information-item label {
+ display: block;
+ margin-bottom: 8px;
+ color: #855167;
+ font-size: 7px;
+ letter-spacing: 0.16em;
+ }
+
+.information-item output {
+ display: block;
+ overflow: hidden;
+ color: var(--pink-light);
+ font-size: 10px;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ }
+
+.information-item output.verified {
+ color: var(--green);
+ }
+
+.diagnostic {
+ margin-top: 20px;
+ padding: 14px;
+ border-left: 2px solid rgba(255, 45, 120, 0.4);
+ background: rgba(255, 45, 120, 0.035);
+ }
+
+.diagnostic-title {
+ margin-bottom: 8px;
+ color: var(--pink);
+ font-size: 7px;
+ letter-spacing: 0.16em;
+ }
+
+.diagnostic-message {
+ color: var(--muted);
+ font-size: 9px;
+ line-height: 1.7;
+ overflow-wrap: anywhere;
+ }
+
+.heartbeat-graph {
+ display: flex;
+ align-items: center;
+ gap: 3px;
+ height: 35px;
+ margin-top: 18px;
+ overflow: hidden;
+ }
+
+.heartbeat-graph span {
+ flex: 1;
+ min-width: 2px;
+ height: 15%;
+ background: var(--pink);
+ box-shadow: 0 0 5px rgba(255, 45, 120, 0.4);
+ animation: graph-pulse 1.4s ease-in-out infinite;
+ }
+
+.heartbeat-graph span:nth-child(3n) {
+ animation-delay: -0.3s;
+ }
+
+.heartbeat-graph span:nth-child(4n) {
+ animation-delay: -0.7s;
+ }
+
+.heartbeat-graph span:nth-child(5n) {
+ animation-delay: -1s;
+ }
+
+.panel-footer {
+ display: flex;
+ justify-content: space-between;
+ gap: 12px;
+ padding: 13px 20px;
+ border-top: 1px solid rgba(255, 45, 120, 0.13);
+ color: #774359;
+ font-size: 7px;
+ letter-spacing: 0.1em;
+ }
+
+.footer-heart {
+ color: var(--pink);
+ }
+
+.bottom-marquee {
+ position: fixed;
+ right: 0;
+ bottom: 0;
+ left: 0;
+ z-index: 25;
+ overflow: hidden;
+ border-top: 1px solid rgba(255, 45, 120, 0.16);
+ background: rgba(6, 1, 4, 0.88);
+ backdrop-filter: blur(10px);
+ }
+
+.marquee-content {
+ display: flex;
+ width: max-content;
+ padding: 9px 0;
+ color: rgba(255, 45, 120, 0.55);
+ font-size: 7px;
+ letter-spacing: 0.2em;
+ white-space: nowrap;
+ animation: marquee 30s linear infinite;
+ }
+
+.marquee-content span {
+ padding: 0 25px;
+ }
+
+ @keyframes title-glitch {
+ 0%, 91%, 94%, 100% { transform: translate(0); }
+ 92% { transform: translate(-3px, 2px); }
+ 93% { transform: translate(3px, -1px); }
+ }
+
+ @keyframes criminal-float {
+ 0%, 100% { transform: translateY(4px); }
+ 50% { transform: translateY(-8px); }
+ }
+
+ @keyframes criminal-scan {
+ from { background-position: 0 -180px; }
+ to { background-position: 0 500px; }
+ }
+
+ @keyframes rotate-ring {
+ to { transform: rotate(360deg); }
+ }
+
+ @keyframes eye-flicker {
+ 0%, 45%, 48%, 100% { opacity: 1; }
+ 46%, 47% { opacity: 0.15; }
+ }
+
+ @keyframes data-glitch {
+ 0%, 88%, 100% { opacity: 0.8; transform: translateX(0); }
+ 90% { opacity: 0.25; transform: translateX(4px); }
+ 92% { opacity: 1; transform: translateX(-3px); }
+ }
+
+ @keyframes mini-heart-float {
+ 0%, 100% { transform: translateY(0) rotate(-10deg); }
+ 50% { transform: translateY(-18px) rotate(10deg); }
+ }
+
+ @keyframes tiny-heartbeat {
+ 0%, 100% { scale: 1; }
+ 15% { scale: 1.25; }
+ 30% { scale: 1; }
+ 45% { scale: 1.15; }
+ }
+
+ @keyframes panel-float {
+ 0%, 100% { transform: rotateY(-2deg) translateY(0); }
+ 50% { transform: rotateY(1deg) translateY(-7px); }
+ }
+
+ @keyframes border-scan {
+ to { left: 140%; }
+ }
+
+ @keyframes status-shine {
+ 0%, 60% { transform: translateX(-100%); }
+ 100% { transform: translateX(100%); }
+ }
+
+ @keyframes status-pulse {
+ 0%, 100% { opacity: 1; transform: scale(1); }
+ 50% { opacity: 0.45; transform: scale(0.75); }
+ }
+
+ @keyframes graph-pulse {
+ 0%, 100% { height: 12%; opacity: 0.35; }
+ 50% { height: 90%; opacity: 1; }
+ }
+
+ @keyframes blink {
+ 50% { opacity: 0; }
+ }
+
+ @keyframes marquee {
+ to { transform: translateX(-50%); }
+ }
+
+ @media (max-width: 1000px) {
+.dashboard {
+ grid-template-columns: 1fr;
+ width: min(700px, calc(100% - 40px));
+ padding-top: 55px;
+ }
+
+.hero {
+ text-align: center;
+ }
+
+.eyebrow,
+.command-line {
+ justify-content: center;
+ margin-right: auto;
+ margin-left: auto;
+ }
+
+.hero-description {
+ margin-right: auto;
+ margin-left: auto;
+ }
+
+.criminal-stage {
+ margin-right: auto;
+ margin-left: auto;
+ }
+
+.status-column {
+ width: min(100%, 500px);
+ margin: 0 auto;
+ }
+
+.bot-panel {
+ animation: none;
+ }
+ }
+
+ @media (max-width: 560px) {
+.topbar,
+.dashboard {
+ width: calc(100% - 24px);
+ }
+
+.topbar {
+ padding: 17px 0;
+ }
+
+.brand {
+ font-size: 10px;
+ }
+
+.brand small {
+ display: none;
+ }
+
+.network-indicator {
+ padding: 8px;
+ font-size: 7px;
+ }
+
+.network-text {
+ display: none;
+ }
+
+ h1 {
+ font-size: clamp(58px, 20vw, 90px);
+ }
+
+.hero-description {
+ font-size: 10px;
+ }
+
+.command-line {
+ font-size: 8px;
+ }
+
+.criminal-stage {
+ height: 280px;
+ }
+
+.panel-body {
+ padding: 23px 18px;
+ }
+
+.bot-name {
+ font-size: 14px;
+ }
+
+.bot-avatar {
+ width: 58px;
+ height: 58px;
+ }
+
+.status-percentage {
+ font-size: 15px;
+ }
+
+.panel-header-code {
+ display: none;
+ }
+
+.bottom-marquee {
+ display: none;
+ }
+ }
+
+ @media (prefers-reduced-motion: reduce) {
+ *,
+ *::before,
+ *::after {
+ scroll-behavior: auto !important;
+ animation-duration: 0.01ms !important;
+ animation-iteration-count: 1 !important;
+ }
+ }
+ </style>
+</head>
+
+<body>
+ <canvas id="matrixCanvas" aria-hidden="true"></canvas>
+ <canvas id="heartCanvas" aria-hidden="true"></canvas>
+ <div class="noise" aria-hidden="true"></div>
+ <div class="vignette" aria-hidden="true"></div>
+ <div class="scanlines" aria-hidden="true"></div>
+
+ <header class="topbar">
+ <div class="brand">
+ <div class="brand-icon" aria-hidden="true">
+ <span>♥</span>
+ </div>
+
+ <div>
+ LOVE HACKER
+ <small>CYBERNETIC AFFECTION SYSTEM</small>
+ </div>
+ </div>
+
+ <div id="networkIndicator" class="network-indicator">
+ <span class="network-dot" aria-hidden="true"></span>
+ <span class="network-text">TELEGRAM NETWORK</span>
+ <span id="networkText">CHECKING</span>
+ </div>
+ </header>
+
+ <main class="dashboard">
+ <section class="hero" aria-labelledby="mainTitle">
+ <p class="eyebrow">ENCRYPTED LOVE PROTOCOL // 2026</p>
+
+ <h1 id="mainTitle">
+ <span class="love">LOVE</span>
+ <span class="hacker">HACKER</span>
+ </h1>
+
+ <p class="hero-description">
+ A live cybercrime-inspired control interface monitoring your Telegram bot.
+ <strong>Falling code, encrypted hearts, neon signals, and real-time bot intelligence</strong>
+ operate together inside the Love Hacker network.
+ </p>
+
+ <div class="command-line" aria-hidden="true">
+ <span class="prompt">root@love:~$</span>
+ <span id="typingText" class="typing-text">initializing secure telegram monitor...</span>
+ <span class="typing-cursor"></span>
+ </div>
+
+ <div class="criminal-stage" aria-hidden="true">
+ <div class="target-ring"></div>
+
+ <div class="cybercriminal">
+ <div class="hood"></div>
+
+ <div class="face">
+ <span class="eye"></span>
+ <span class="eye"></span>
+ </div>
+
+ <div class="criminal-body"></div>
+ </div>
+
+ <span class="data-tag data-tag-one">IDENTITY: MASKED</span>
+ <span class="data-tag data-tag-two">HEART: ENCRYPTED</span>
+ <span class="data-tag data-tag-three">TRACE: 0xFF2D78</span>
+
+ <span class="mini-heart mini-heart-one">♥</span>
+ <span class="mini-heart mini-heart-two">♥</span>
+ </div>
+ </section>
+
+ <aside class="status-column" aria-label="Telegram bot live information">
+ <section id="botPanel" class="bot-panel">
+ <div class="panel-header">
+ <div class="window-lights" aria-hidden="true">
+ <span></span>
+ <span></span>
+ <span></span>
+ </div>
+
+ <span>BOT_MONITOR.EXE</span>
+ <span class="panel-header-code">SECURE // LIVE</span>
+ </div>
+
+ <div class="panel-body">
+ <div class="bot-identity">
+ <div class="bot-avatar" aria-hidden="true">
+ <span>♥</span>
+ </div>
+
+ <div class="identity-text">
+ <div class="identity-label">TELEGRAM BOT IDENTITY</div>
+ <div id="botName" class="bot-name">Scanning network...</div>
+ <div id="botUsername" class="bot-username">@waiting_for_telegram</div>
+ </div>
+ </div>
+
+ <div class="main-status">
+ <div class="status-left">
+ <span class="status-light" aria-hidden="true"></span>
+
+ <div class="status-copy">
+ <small>LIVE BOT STATUS</small>
+ <strong id="statusText">CHECKING</strong>
+ </div>
+ </div>
+
+ <span id="statusPercentage" class="status-percentage">--%</span>
+ </div>
+
+ <div class="information-grid">
+ <div class="information-item wide">
+ <label>BOT USERNAME</label>
+ <output id="infoUsername">Awaiting Telegram response</output>
+ </div>
+
+ <div class="information-item">
+ <label>BOT ID</label>
+ <output id="infoBotId">---</output>
+ </div>
+
+ <div class="information-item">
+ <label>PLATFORM</label>
+ <output id="infoPlatform">Telegram</output>
+ </div>
+
+ <div class="information-item">
+ <label>CONNECTION</label>
+ <output id="infoConnection">CHECKING</output>
+ </div>
+
+ <div class="information-item">
+ <label>GROUP ACCESS</label>
+ <output id="infoGroups">---</output>
+ </div>
+
+ <div class="information-item wide">
+ <label>LAST SUCCESSFUL CONNECTION</label>
+ <output id="infoConnectedAt">Not connected during this session</output>
+ </div>
+ </div>
+
+ <div class="diagnostic">
+ <div class="diagnostic-title">SYSTEM DIAGNOSTIC</div>
+ <div id="diagnosticMessage" class="diagnostic-message">
+ Establishing a secure connection to the Telegram monitoring service...
+ </div>
+ </div>
+
+ <div class="heartbeat-graph" aria-hidden="true">
+ <span></span><span></span><span></span><span></span>
+ <span></span><span></span><span></span><span></span>
+ <span></span><span></span><span></span><span></span>
+ <span></span><span></span><span></span><span></span>
+ <span></span><span></span><span></span><span></span>
+ <span></span><span></span><span></span><span></span>
+ <span></span><span></span><span></span><span></span>
+ <span></span><span></span><span></span><span></span>
+ </div>
+ </div>
+
+ <div class="panel-footer">
+ <span>AUTO-REFRESH: 5 SECONDS</span>
+ <span class="footer-heart">LOVE PROTOCOL ♥</span>
+ </div>
+ </section>
+ </aside>
+ </main>
+
+ <footer class="bottom-marquee" aria-hidden="true">
+ <div class="marquee-content">
+ <span>LOVE HACKER NETWORK</span>
+ <span>♥</span>
+ <span>TELEGRAM LIVE MONITORING</span>
+ <span>♥</span>
+ <span>ENCRYPTED HEARTS</span>
+ <span>♥</span>
+ <span>CYBERCRIMINAL PROTOCOL</span>
+ <span>♥</span>
+ <span>LOVE HACKER NETWORK</span>
+ <span>♥</span>
+ <span>TELEGRAM LIVE MONITORING</span>
+ <span>♥</span>
+ <span>ENCRYPTED HEARTS</span>
+ <span>♥</span>
+ <span>CYBERCRIMINAL PROTOCOL</span>
+ <span>♥</span>
+ </div>
+ </footer>
+
+ <script>
+ "use strict";
+
+ const elements = {
+ botPanel: document.getElementById("botPanel"),
+ botName: document.getElementById("botName"),
+ botUsername: document.getElementById("botUsername"),
+ statusText: document.getElementById("statusText"),
+ statusPercentage: document.getElementById("statusPercentage"),
+ infoUsername: document.getElementById("infoUsername"),
+ infoBotId: document.getElementById("infoBotId"),
+ infoPlatform: document.getElementById("infoPlatform"),
+ infoConnection: document.getElementById("infoConnection"),
+ infoGroups: document.getElementById("infoGroups"),
+ infoConnectedAt: document.getElementById("infoConnectedAt"),
+ diagnosticMessage: document.getElementById("diagnosticMessage"),
+ networkIndicator: document.getElementById("networkIndicator"),
+ networkText: document.getElementById("networkText")
+ };
+
+ let lastConnectionDate = null;
+ let statusRequestRunning = false;
+
+ function setText(element, value) {
+ element.textContent = value;
+ }
+
+ function formatDate(value) {
+ if (!value) return "Not connected during this session";
+
+ const date = new Date(value);
+
+ if (Number.isNaN(date.getTime())) {
+ return "Connection time unavailable";
+ }
+
+ return date.toLocaleString(undefined, {
+ year: "numeric",
+ month: "short",
+ day: "2-digit",
+ hour: "2-digit",
+ minute: "2-digit",
+ second: "2-digit"
+ });
+ }
+
+ function resetBotInformation() {
+ setText(elements.botName, "Telegram bot unavailable");
+ setText(elements.botUsername, "@offline");
+ setText(elements.infoUsername, "No public username available");
+ setText(elements.infoBotId, "Unavailable");
+ setText(elements.infoGroups, "Unavailable");
+ }
+
+ function updateDashboard(data) {
+ const online = Boolean(data.online && data.bot);
+
+ elements.botPanel.classList.toggle("online", online);
+ elements.botPanel.classList.toggle("offline", !online);
+ elements.networkIndicator.classList.toggle("online", online);
+ elements.networkIndicator.classList.toggle("offline", !online);
+
+ if (online) {
+ const bot = data.bot;
+ const username = bot.username ? `@${bot.username}`: "No public username";
+
+ setText(elements.botName, bot.name || "Telegram Bot");
+ setText(elements.botUsername, username);
+ setText(elements.statusText, "BOT ONLINE");
+ setText(elements.statusPercentage, "100%");
+ setText(elements.networkText, "ONLINE");
+ setText(elements.infoUsername, username);
+ setText(elements.infoBotId, String(bot.id));
+ setText(elements.infoPlatform, data.platform || "Telegram");
+ setText(elements.infoConnection, "SECURE / LIVE");
+ setText(
+ elements.infoGroups,
+ bot.canJoinGroups ? "PERMITTED": "RESTRICTED"
+ );
+
+ elements.infoConnection.classList.add("verified");
+
+ lastConnectionDate = data.connectedAt || lastConnectionDate;
+ setText(elements.infoConnectedAt, formatDate(lastConnectionDate));
+ setText(
+ elements.diagnosticMessage,
+ "Telegram polling is active. The bot is authenticated, reachable, and ready to receive messages."
+ );
+
+ return;
+ }
+
+ resetBotInformation();
+
+ setText(elements.statusText, "BOT OFFLINE");
+ setText(elements.statusPercentage, "0%");
+ setText(elements.networkText, "OFFLINE");
+ setText(elements.infoConnection, "DISCONNECTED");
+ elements.infoConnection.classList.remove("verified");
+ setText(elements.infoConnectedAt, formatDate(lastConnectionDate));
+
+ const errorMessage = typeof data.error === "string" && data.error.trim()
+ ? ` Telegram reported: ${data.error}`
+: "";
+
+ setText(
+ elements.diagnosticMessage,
+ `The Telegram bot is not currently connected. Check BOT_TOKEN and the server network.${errorMessage}`
+ );
+ }
+
+ function showConnectionFailure() {
+ elements.botPanel.classList.remove("online");
+ elements.botPanel.classList.add("offline");
+ elements.networkIndicator.classList.remove("online");
+ elements.networkIndicator.classList.add("offline");
+
+ resetBotInformation();
+
+ setText(elements.statusText, "UNREACHABLE");
+ setText(elements.statusPercentage, "0%");
+ setText(elements.networkText, "ERROR");
+ setText(elements.infoConnection, "SERVER ERROR");
+ elements.infoConnection.classList.remove("verified");
+ setText(
+ elements.diagnosticMessage,
+ "The dashboard could not reach the monitoring server. It will automatically retry in five seconds."
+ );
+ }
+
+ async function refreshBotStatus() {
+ if (statusRequestRunning) return;
+ statusRequestRunning = true;
+
+ try {
+ const response = await fetch("/api/status", {
+ method: "GET",
+ headers: {
+ Accept: "application/json"
+ },
+ cache: "no-store"
+ });
+
+ if (!response.ok) {
+ throw new Error(`Status endpoint returned HTTP ${response.status}`);
+ }
+
+ const data = await response.json();
+ updateDashboard(data);
+ } catch (error) {
+ console.error("Status refresh failed:", error);
+ showConnectionFailure();
+ } finally {
+ statusRequestRunning = false;
+ }
+ }
+
+ refreshBotStatus();
+ setInterval(refreshBotStatus, 5000);
+
+ document.addEventListener("visibilitychange", () => {
+ if (!document.hidden) refreshBotStatus();
+ });
+
+ const typingElement = document.getElementById("typingText");
+ const typingMessages = [
+ "scanning telegram network...",
+ "decrypting hearts with love_protocol.exe...",
+ "masking cybercriminal identity...",
+ "monitoring bot connection in real time...",
+ "love and hacking systems synchronized..."
+ ];
+
+ let messageIndex = 0;
+ let characterIndex = 0;
+ let deleting = false;
+
+ function typeNextCharacter() {
+ const currentMessage = typingMessages[messageIndex];
+
+ if (!deleting) {
+ characterIndex += 1;
+ typingElement.textContent = currentMessage.slice(0, characterIndex);
+
+ if (characterIndex >= currentMessage.length) {
+ deleting = true;
+ setTimeout(typeNextCharacter, 1800);
+ return;
+ }
+ } else {
+ characterIndex -= 1;
+ typingElement.textContent = currentMessage.slice(0, characterIndex);
+
+ if (characterIndex <= 0) {
+ deleting = false;
+ messageIndex = (messageIndex + 1) % typingMessages.length;
+ }
+ }
+
+ setTimeout(typeNextCharacter, deleting ? 25: 55);
+ }
+
+ const reducedMotion = window.matchMedia(
+ "(prefers-reduced-motion: reduce)"
+ ).matches;
+
+ if (!reducedMotion) {
+ setTimeout(typeNextCharacter, 500);
+ }
+
+ const matrixCanvas = document.getElementById("matrixCanvas");
+ const heartCanvas = document.getElementById("heartCanvas");
+ const matrixContext = matrixCanvas.getContext("2d");
+ const heartContext = heartCanvas.getContext("2d");
+
+ const glyphs = "01LOVEHACKER♥アイウエオカキクケコサシスセソ";
+ const heartColors = [
+ "rgba(255,45,120,0.85)",
+ "rgba(255,110,165,0.75)",
+ "rgba(173,56,255,0.65)",
+ "rgba(255,225,238,0.7)",
+ "rgba(255,23,79,0.8)"
+ ];
+
+ let width = window.innerWidth;
+ let height = window.innerHeight;
+ let columns = [];
+ let hearts = [];
+ let lastAnimationFrame = 0;
+
+ function createHeart(initialPosition = false) {
+ return {
+ x: Math.random() * width,
+ y: initialPosition
+ ? Math.random() * height
+: height + 35,
+ size: Math.random() * 16 + 5,
+ speed: Math.random() * 0.85 + 0.2,
+ drift: Math.random() * 1.1 - 0.55,
+ rotation: Math.random() * Math.PI * 2,
+ rotationSpeed: Math.random() * 0.018 - 0.009,
+ pulse: Math.random() * Math.PI * 2,
+ color: heartColors[
+ Math.floor(Math.random() * heartColors.length)
+ ]
+ };
+ }
+
+ function resizeCanvases() {
+ width = window.innerWidth;
+ height = window.innerHeight;
+
+ const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+ for (const canvas of [matrixCanvas, heartCanvas]) {
+ canvas.width = Math.floor(width * pixelRatio);
+ canvas.height = Math.floor(height * pixelRatio);
+ canvas.style.width = `${width}px`;
+ canvas.style.height = `${height}px`;
+ }
+
+ matrixContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+ heartContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+ columns = Array.from(
+ { length: Math.ceil(width / 19) },
+ () => Math.random() * -height
+ );
+
+ hearts = Array.from(
+ {
+ length: Math.min(
+ 85,
+ Math.max(30, Math.floor(width / 15))
+ )
+ },
+ () => createHeart(true)
+ );
+
+ matrixContext.fillStyle = "#050104";
+ matrixContext.fillRect(0, 0, width, height);
+ }
+
+ function drawHeart(particle) {
+ const pulseScale = 1 + Math.sin(particle.pulse) * 0.12;
+
+ heartContext.save();
+ heartContext.translate(particle.x, particle.y);
+ heartContext.rotate(particle.rotation);
+ heartContext.scale(
+ (particle.size / 30) * pulseScale,
+ (particle.size / 30) * pulseScale
+ );
+
+ heartContext.beginPath();
+ heartContext.moveTo(0, 11);
+ heartContext.bezierCurveTo(-30, -8, -16, -31, 0, -15);
+ heartContext.bezierCurveTo(16, -31, 30, -8, 0, 11);
+ heartContext.closePath();
+
+ heartContext.fillStyle = particle.color;
+ heartContext.shadowColor = particle.color;
+ heartContext.shadowBlur = 14;
+ heartContext.fill();
+ heartContext.restore();
+ }
+
+ function animateWallpaper(timestamp) {
+ if (timestamp - lastAnimationFrame >= 42) {
+ lastAnimationFrame = timestamp;
+
+ matrixContext.fillStyle = "rgba(5, 1, 4, 0.12)";
+ matrixContext.fillRect(0, 0, width, height);
+ matrixContext.font = "13px monospace";
+
+ columns.forEach((position, index) => {
+ const glyph = glyphs[
+ Math.floor(Math.random() * glyphs.length)
+ ];
+
+ const x = index * 19;
+ const bright = Math.random() > 0.88;
+
+ matrixContext.fillStyle = bright
+ ? "#ff5b98"
+: "#741538";
+
+ matrixContext.shadowColor = bright
+ ? "#ff2d78"
+: "transparent";
+
+ matrixContext.shadowBlur = bright ? 7: 0;
+ matrixContext.fillText(glyph, x, position);
+
+ columns[index] =
+ position > height + Math.random() * 900
+ ? 0
+: position + 17;
+ });
+
+ matrixContext.shadowBlur = 0;
+ heartContext.clearRect(0, 0, width, height);
+
+ hearts.forEach((heart, index) => {
+ drawHeart(heart);
+
+ heart.y -= heart.speed;
+ heart.x += heart.drift;
+ heart.rotation += heart.rotationSpeed;
+ heart.pulse += 0.035;
+
+ if (
+ heart.y < -45 ||
+ heart.x < -60 ||
+ heart.x > width + 60
+ ) {
+ hearts[index] = createHeart();
+ }
+ });
+ }
+
+ requestAnimationFrame(animateWallpaper);
+ }
+
+ window.addEventListener("resize", resizeCanvases);
+ resizeCanvases();
+
+ if (!reducedMotion) {
+ requestAnimationFrame(animateWallpaper);
+ } else {
+ heartContext.clearRect(0, 0, width, height);
+ hearts.forEach(drawHeart);
+ }
+ </script>
+</body>
+</html>
